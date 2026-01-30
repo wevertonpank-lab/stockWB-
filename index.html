@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="StokWB">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3081/3081648.png">
+    <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/3081/3081648.png">
+
+    <title>StokWB - Sistema de Vendas</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        .card-shadow { box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1); }
+        .text-nce-tag { font-size: 9px; font-weight: 900; background: #0f172a; color: #eab308; padding: 2px 8px; border-radius: 99px; font-style: italic; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen pb-32 text-slate-900 font-sans">
+
+    <div class="max-w-2xl mx-auto p-3">
+        <header class="bg-slate-900 text-white p-6 rounded-2xl shadow-xl border-b-4 border-yellow-500 mb-6 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <img src="https://cdn-icons-png.flaticon.com/512/3081/3081648.png" class="w-10 h-10 shadow-lg bg-yellow-500 rounded-lg p-1">
+                <div>
+                    <h1 class="text-3xl font-black italic tracking-tighter text-yellow-500 uppercase">StokWB</h1>
+                    <p id="status" class="text-[10px] font-bold opacity-60 uppercase tracking-widest italic text-white">Sincronizado</p>
+                </div>
+            </div>
+            <button onclick="baixarDados()" class="bg-yellow-500 text-slate-900 p-2 rounded-xl hover:scale-110 transition-transform shadow-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+            </button>
+        </header>
+
+        <div class="bg-white rounded-2xl p-4 shadow-md mb-6 border-2 border-slate-200">
+             <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[8px] font-bold text-slate-500 mb-1 uppercase tracking-wider">Empresa / Loja</label>
+                    <input type="text" id="nomeEmpresa" oninput="salvarConfig()" placeholder="ACA Móveis" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold outline-none">
+                </div>
+                <div>
+                    <label class="block text-[8px] font-bold text-slate-500 mb-1 uppercase tracking-wider">Vendedor(a)</label>
+                    <input type="text" id="nomeVendedor" oninput="salvarConfig()" placeholder="Nome" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold outline-none">
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-md mb-6 border-2 border-slate-200">
+            <h3 class="text-[9px] font-black uppercase text-slate-400 mb-4 tracking-widest text-center italic">Gerenciamento de Dados</h3>
+            <div class="space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
+                        <label class="block text-[8px] font-bold text-slate-500 mb-1 uppercase text-center">stok.txt</label>
+                        <input type="file" id="fileEstoque" class="text-[10px] w-full">
+                    </div>
+                    <div class="bg-slate-50 p-2 rounded-xl border border-slate-200">
+                        <label class="block text-[8px] font-bold text-slate-500 mb-1 uppercase text-center">Seguros</label>
+                        <input type="file" id="fileSeguro" class="text-[10px] w-full">
+                    </div>
+                </div>
+                <button onclick="enviarParaNuvem()" class="w-full bg-indigo-600 text-white font-black py-3 rounded-xl shadow-lg uppercase text-[10px] tracking-widest hover:bg-indigo-700 transition-colors">
+                    🚀 Enviar para Nuvem
+                </button>
+            </div>
+        </div>
+
+        <div class="sticky top-2 z-30 mb-6">
+            <input type="text" id="searchInput" placeholder="Buscar no estoque StokWB..." 
+                class="w-full p-5 pl-6 bg-white border-none rounded-2xl shadow-xl outline-none focus:ring-2 ring-yellow-500 text-lg card-shadow">
+        </div>
+
+        <div id="results" class="space-y-4"></div>
+    </div>
+
+    <div id="btnOrcamento" class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[92%] max-w-md hidden z-50">
+        <button onclick="abrirModalOrcamento()" class="w-full bg-slate-900 text-white p-5 rounded-2xl shadow-2xl flex justify-between items-center border-t-2 border-white/10">
+            <div class="flex items-center gap-3">
+                <span class="bg-yellow-500 text-slate-900 w-8 h-8 rounded-lg flex items-center justify-center font-black" id="badgeContador">0</span>
+                <span class="font-bold uppercase tracking-widest text-xs">Itens no Orçamento</span>
+            </div>
+            <span class="font-black text-yellow-500 text-lg" id="previewTotal">R$ 0,00</span>
+        </button>
+    </div>
+
+    <div id="modalOrcamento" class="fixed inset-0 bg-slate-900/90 z-[60] hidden flex items-end md:items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-md rounded-t-[2.5rem] md:rounded-[2.5rem] overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-8 text-center border-b border-dashed border-slate-200">
+                <h2 class="text-2xl font-black italic uppercase text-slate-800">StokWB - Orçamento</h2>
+            </div>
+            <div id="listaOrcamento" class="p-6 overflow-y-auto flex-1 space-y-4"></div>
+            <div class="p-8 bg-slate-50 border-t-2 border-dashed border-slate-200">
+                <div class="flex justify-between items-end mb-6">
+                    <span class="text-xs font-bold text-slate-400 uppercase">Total a Pagar</span>
+                    <span id="totalOrcamento" class="text-3xl font-black text-slate-900">R$ 0,00</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="fecharModalOrcamento()" class="bg-white border-2 border-slate-200 text-slate-500 font-bold py-4 rounded-xl text-[9px]">VOLTAR</button>
+                    <button onclick="gerarPDF()" class="bg-red-600 text-white font-bold py-4 rounded-xl text-[9px]">PDF</button>
+                    <button onclick="enviarWhatsApp()" class="bg-green-600 text-white font-bold py-4 rounded-xl text-[9px]">ZAP</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://luvbfuujuaxzrhjyyboa.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_jTaM0GxOTOiNg5q0c0yumg_xJU989jT';
+        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let dbEstoqueLocal = {};
+        let orcamento = [];
+        const keywordsMoveis = ['G-ROUPA', 'GUARDA-ROUPA', 'COMODA', 'PAINEL', 'RACK', 'ESTANTE', 'SOFA', 'ESCRIVANIA', 'MESA', 'CADEIRA', 'COZINHA', 'ARMARIO', 'CAMA', 'COLCHAO', 'CABECEIRA', 'CRIADO', 'ESTOFADO', 'SAPATEIRA'];
+
+        function money(v) { return v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+        
+        function salvarConfig() {
+            localStorage.setItem('aca_empresa', document.getElementById('nomeEmpresa').value);
+            localStorage.setItem('aca_vendedor', document.getElementById('nomeVendedor').value);
+        }
+
+        function carregarConfig() {
+            document.getElementById('nomeEmpresa').value = localStorage.getItem('aca_empresa') || '';
+            document.getElementById('nomeVendedor').value = localStorage.getItem('aca_vendedor') || '';
+        }
+
+        function limparValorArquivo(texto) {
+            if (!texto || texto.includes('---')) return 0;
+            let limpo = texto.trim().replace(/\s/g, '').replace(',', '');
+            return parseFloat(limpo) || 0;
+        }
+
+        document.getElementById('fileEstoque').addEventListener('change', function(e) {
+            const reader = new FileReader();
+            reader.onload = function() {
+                const linhas = reader.result.split('\n');
+                dbEstoqueLocal = {}; 
+                linhas.forEach(linha => {
+                    if (linha.startsWith('*')) {
+                        const nce = linha.substring(5, 13).trim();
+                        const corCod = linha.substring(14, 18).trim();
+                        const corNome = linha.substring(18, 38).trim();
+                        const descPura = linha.substring(39, 85).trim();
+                        
+                        // Descrição completa (Relatório = Orçamento)
+                        const descCompleta = `${corCod} ${corNome} ${descPura}`.replace(/\s+/g, ' ').trim();
+                        
+                        // Correção de Saldo (Inteiro)
+                        let saldoParte = linha.substring(86, 96).trim().split('.')[0];
+                        const saldo = parseInt(saldoParte) || 0;
+                        
+                        // Correção de Preço
+                        const precoBruto = linha.substring(105, 117).trim();
+                        const preco = limparValorArquivo(precoBruto);
+
+                        if (nce && descCompleta) {
+                            dbEstoqueLocal[nce] = { 
+                                cod: nce, desc: descCompleta, saldo: saldo, preco: preco, 
+                                s1: "---", s2: "---", 
+                                isMovel: keywordsMoveis.some(k => descCompleta.toUpperCase().includes(k)) 
+                            };
+                        }
+                    }
+                });
+                renderizarLista(Object.values(dbEstoqueLocal));
+                document.getElementById('status').innerText = `✅ ${Object.keys(dbEstoqueLocal).length} PRODUTOS`;
+            };
+            reader.readAsText(e.target.files[0]);
+        });
+
+        document.getElementById('fileSeguro').addEventListener('change', function(e) {
+            const reader = new FileReader();
+            reader.onload = function() {
+                const linhas = reader.result.split('\n');
+                linhas.forEach(linha => {
+                    const partes = linha.trim().split(/\s+/);
+                    if (partes.length >= 8) {
+                        const cod = partes[2];
+                        if (dbEstoqueLocal[cod]) {
+                            dbEstoqueLocal[cod].s1 = partes[partes.length-2];
+                            dbEstoqueLocal[cod].s2 = dbEstoqueLocal[cod].isMovel ? "N/A" : partes[partes.length-1];
+                        }
+                    }
+                });
+                renderizarLista(Object.values(dbEstoqueLocal));
+            };
+            reader.readAsText(e.target.files[0]);
+        });
+
+        function renderizarLista(lista) {
+            const container = document.getElementById('results');
+            container.innerHTML = lista.map(p => `
+                <div class="bg-white rounded-3xl p-5 card-shadow border border-slate-100">
+                    <div class="flex justify-between mb-4">
+                        <div class="pr-2">
+                            <span class="text-nce-tag">${p.cod}</span>
+                            <h2 class="text-xs font-black text-slate-800 uppercase mt-2">${p.desc}</h2>
+                        </div>
+                        <div class="bg-slate-900 text-white p-2 rounded-2xl text-center min-w-[60px] h-fit">
+                            <p class="text-[7px] text-yellow-500 uppercase font-black">Saldo</p>
+                            <p class="text-lg font-black">${p.saldo}</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="adicionarAoOrcamento('${p.cod}', 0)" class="bg-slate-100 p-2 rounded-xl text-[10px] font-bold italic">NORMAL<br>R$ ${money(p.preco)}</button>
+                        <button onclick="adicionarAoOrcamento('${p.cod}', 1)" class="bg-blue-50 text-blue-700 p-2 rounded-xl text-[10px] font-bold border border-blue-100 italic">+ 1A<br>R$ ${p.s1}</button>
+                        <button ${p.isMovel ? 'disabled' : `onclick="adicionarAoOrcamento('${p.cod}', 2)"`} class="bg-green-50 text-green-700 p-2 rounded-xl text-[10px] font-bold border border-green-100 italic disabled:opacity-20">+ 2A<br>${p.isMovel ? '---' : 'R$ ' + p.s2}</button>
+                    </div>
+                </div>`).join('');
+        }
+
+        function adicionarAoOrcamento(cod, tipo) {
+            const p = dbEstoqueLocal[cod];
+            const precoBase = p.preco;
+            let seguro = 0; let nomeSeg = "S/ Seguro";
+            if (tipo === 1) { seguro = limparValorArquivo(p.s1); nomeSeg = "Garantia 1A"; }
+            if (tipo === 2) { seguro = limparValorArquivo(p.s2); nomeSeg = "Garantia 2A"; }
+            const idx = orcamento.findIndex(i => i.cod === cod && i.det === nomeSeg);
+            if (idx !== -1) orcamento[idx].qtd += 1;
+            else orcamento.push({ cod: p.cod, desc: p.desc, valorUnit: precoBase + seguro, det: nomeSeg, qtd: 1 });
+            atualizarInterface();
+        }
+
+        function atualizarInterface() {
+            const btn = document.getElementById('btnOrcamento');
+            const totalQtd = orcamento.reduce((a, b) => a + b.qtd, 0);
+            if (totalQtd > 0) {
+                btn.classList.remove('hidden');
+                document.getElementById('badgeContador').innerText = totalQtd;
+                let t = orcamento.reduce((a, b) => a + (b.valorUnit * b.qtd), 0);
+                document.getElementById('previewTotal').innerText = `R$ ${money(t)}`;
+            } else { btn.classList.add('hidden'); }
+        }
+
+        function renderizarOrcamento() {
+            const container = document.getElementById('listaOrcamento');
+            let tGeral = 0;
+            container.innerHTML = orcamento.map((item, i) => {
+                const sub = item.valorUnit * item.qtd; tGeral += sub;
+                return `<div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <div class="flex justify-between mb-3">
+                        <div class="flex-1 pr-2">
+                            <p class="text-[11px] font-black uppercase leading-tight">${item.desc}</p>
+                            <p class="text-[9px] font-bold text-slate-500 uppercase italic">N.C.E: ${item.cod} | ${item.det}</p>
+                        </div>
+                        <button onclick="alterarQtd(${i}, -${item.qtd})" class="text-red-400 text-xl font-bold">×</button>
+                    </div>
+                    <div class="flex justify-between items-center bg-white p-2 rounded-xl">
+                        <div class="flex items-center gap-3">
+                            <button onclick="alterarQtd(${i}, -1)" class="w-8 h-8 bg-slate-100 rounded-lg font-bold">-</button>
+                            <span class="font-black text-sm">${item.qtd}</span>
+                            <button onclick="alterarQtd(${i}, 1)" class="w-8 h-8 bg-slate-900 text-white rounded-lg font-bold">+</button>
+                        </div>
+                        <p class="font-black text-slate-900">R$ ${money(sub)}</p>
+                    </div>
+                </div>`;
+            }).join('');
+            document.getElementById('totalOrcamento').innerText = `R$ ${money(tGeral)}`;
+        }
+
+        function alterarQtd(idx, delta) {
+            orcamento[idx].qtd += delta;
+            if (orcamento[idx].qtd <= 0) orcamento.splice(idx, 1);
+            renderizarOrcamento();
+            atualizarInterface();
+        }
+
+        function gerarPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const dataAtual = new Date().toLocaleDateString('pt-BR');
+            const empresa = document.getElementById('nomeEmpresa').value.toUpperCase() || "StokWB";
+            const vendedor = document.getElementById('nomeVendedor').value.toUpperCase() || "NÃO INFORMADO";
+            doc.setFontSize(22); doc.setTextColor(15, 23, 42); doc.text("StokWB - " + empresa, 14, 20);
+            doc.setFontSize(9); doc.setTextColor(100); doc.text(`VENDEDOR: ${vendedor} | DATA: ${dataAtual}`, 14, 28);
+            
+            const corpo = orcamento.map(item => [item.qtd, item.cod, item.desc, `R$ ${money(item.valorUnit)}`, `R$ ${money(item.valorUnit * item.qtd)}`]);
+            doc.autoTable({ 
+                startY: 35, 
+                head: [['QTD', 'NCE', 'PRODUTO', 'UNIT', 'TOTAL']], 
+                body: corpo, 
+                theme: 'grid', 
+                headStyles: { fillColor: [15, 23, 42] },
+                styles: { fontSize: 8 }
+            });
+            
+            let t = orcamento.reduce((a, b) => a + (b.valorUnit * b.qtd), 0);
+            doc.setFontSize(12); doc.text(`TOTAL GERAL: R$ ${money(t)}`, 140, doc.lastAutoTable.finalY + 10, { align: 'right' });
+            doc.save(`StokWB_Orcamento_${empresa}.pdf`);
+        }
+
+        function enviarWhatsApp() {
+            const empresa = document.getElementById('nomeEmpresa').value.toUpperCase() || "StokWB";
+            let txt = `*ORÇAMENTO StokWB: ${empresa}*\n━━━━━━━━━━━━━━━\n\n`;
+            let total = 0;
+            orcamento.forEach(p => { 
+                const sub = p.valorUnit * p.qtd;
+                txt += `${p.qtd}x *${p.desc}*\n(NCE: ${p.cod})\n💰 R$ ${money(sub)}\n\n`; 
+                total += sub; 
+            });
+            txt += `━━━━━━━━━━━━━━━\n*TOTAL: R$ ${money(total)}*`;
+            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(txt)}`, '_blank');
+        }
+
+        async function enviarParaNuvem() {
+            const lista = Object.values(dbEstoqueLocal).map(p => ({ cod: p.cod, descricao: p.desc, saldo: p.saldo, preco: p.preco, seguro1: p.s1, seguro2: p.s2, is_movel: p.isMovel }));
+            await _supabase.from('produtos_aca').upsert(lista);
+            alert("StokWB: Dados sincronizados com sucesso!"); baixarDados();
+        }
+
+        async function baixarDados() {
+            const { data } = await _supabase.from('produtos_aca').select('*');
+            if (data && data.length > 0) {
+                dbEstoqueLocal = {};
+                data.forEach(p => { dbEstoqueLocal[p.cod] = { cod: p.cod, desc: p.descricao, saldo: p.saldo, preco: parseFloat(p.preco), s1: p.seguro1, s2: p.seguro2, isMovel: p.is_movel }; });
+                renderizarLista(Object.values(dbEstoqueLocal));
+            }
+        }
+
+        function fecharModalOrcamento() { document.getElementById('modalOrcamento').classList.add('hidden'); }
+        function abrirModalOrcamento() { document.getElementById('modalOrcamento').classList.remove('hidden'); renderizarOrcamento(); }
+        
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const t = e.target.value.toLowerCase();
+            const filtrados = Object.values(dbEstoqueLocal).filter(p => p.desc.toLowerCase().includes(t) || p.cod.includes(t));
+            renderizarLista(filtrados);
+        });
+
+        carregarConfig();
+        baixarDados();
+    </script>
+</body>
+</html>
